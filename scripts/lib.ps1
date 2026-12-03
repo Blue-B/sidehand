@@ -37,6 +37,7 @@ public class SidehandNative {
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern int GetWindowTextLength(IntPtr hWnd);
+  [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] public static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)]
   public static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
@@ -146,6 +147,26 @@ function Write-ActionLog([string]$action, [IntPtr]$hwnd, [string]$target, [strin
   } catch { }
 }
 
+# A menu or popup an app opened (an "opened:" line names it by handle): no title, often small, so the window
+# list leaves it out. Accepted when it is on this desktop, a captionless WS_POPUP or tool window, its title (if
+# any) passes SIDEHAND_ALLOW, and its process has a window the list holds. $null otherwise.
+function Get-PopupOf([IntPtr]$h, $wins = $null) {
+  if (-not $wins) { $wins = Get-WindowList }
+  $script:popupSeen = $false
+  $cb = [SidehandNative+EnumProc]{ param($w, $l) if ($w -eq $h) { $script:popupSeen = $true; return $false }; return $true }
+  [void][SidehandNative]::EnumWindows($cb, [IntPtr]::Zero)
+  if (-not $script:popupSeen -or -not [SidehandNative]::IsWindowVisible($h)) { return $null }
+  $style = [SidehandNative]::GetWindowLongPtr($h, -16).ToInt64(); $ex = [SidehandNative]::GetWindowLongPtr($h, -20).ToInt64()
+  $popup = (($style -band 0x80000000) -and (($style -band 0x00C00000) -ne 0x00C00000)) -or ($ex -band 0x80)
+  if (-not $popup) { return $null }
+  $sb = New-Object System.Text.StringBuilder 512; [void][SidehandNative]::GetWindowText($h, $sb, $sb.Capacity)
+  if ($sb.Length -and -not (Test-Allowed $sb.ToString())) { return $null }
+  $procId = [uint32]0; [void][SidehandNative]::GetWindowThreadProcessId($h, [ref]$procId)
+  if (-not $procId -or -not ($wins | Where-Object { $_.ProcessId -eq $procId })) { return $null }
+  $r = New-Object SidehandNative+RECT; [void][SidehandNative]::GetWindowRect($h, [ref]$r)
+  [pscustomobject]@{ Handle = $h; Title = $sb.ToString(); X = $r.Left; Y = $r.Top; W = $r.Right - $r.Left; H = $r.Bottom - $r.Top; Minimized = $false; ProcessId = $procId }
+}
+
 # -Title is a handle from list_windows (0x...), an exact title, or else part of a title. Exact first:
 # several agents may each open a window whose title is part of another's. IndexOf, not -like: titles
 # hold [ and ], and PowerShell 5.1's WildcardPattern.Escape leaves a backtick unescaped.
@@ -154,6 +175,7 @@ function Select-Window([string]$Title) {
   $match = if ($Title -match '^0x[0-9a-f]+$') { $wins | Where-Object { $_.Handle.ToInt64() -eq [Convert]::ToInt64($Title.Substring(2), 16) } }
            else { @($wins | Where-Object { $_.Title -eq $Title }) + @($wins | Where-Object { $_.Title.IndexOf($Title, [StringComparison]::OrdinalIgnoreCase) -ge 0 }) }
   $match = $match | Select-Object -First 1
+  if (-not $match -and $Title -match '^0x[0-9a-f]+$') { $match = Get-PopupOf ([IntPtr][Convert]::ToInt64($Title.Substring(2), 16)) $wins }
   if (-not $match) { throw "no visible window matches: $Title$(if ($SidehandAllow.Count) { ' (sidehand only sees SIDEHAND_ALLOW windows)' })" }
   $match
 }

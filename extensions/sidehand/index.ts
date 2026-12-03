@@ -176,19 +176,19 @@ export default function sidehand(pi: ExtensionAPI): void {
 		label: "Act on a control",
 		description:
 			"Act on a ref from the latest sidehand_ui_tree/sidehand_ui_wait/sidehand_ui_ocr, or on a point \"@x,y\" of the latest window capture, without moving the mouse or the user's focus. " +
-			"click | type (replace text) | check | uncheck | select (or value=<item> inside a list/combo) | expand | collapse | scroll (into view) | " +
+			"click | type (replace text) | insert (text typed at the caret as keys: editors, Office documents, grid cells) | check | uncheck | select (or value=<item> inside a list/combo) | expand | collapse | scroll (into view) | " +
 			"right-click | double-click | hover | wheel (value 'down 3') | drag (value=<ref> or 'dx,dy') | press (value 'Enter', 'ctrl+a', 'Down Down Enter'). " +
 			"Classic controls get window messages, others UI Automation or posted input; the result warns if the app still came forward. " +
-			"press works in the background on classic controls and on a visible text field of a browser or Electron window. " +
+			"press and insert work in the background on classic controls, Office documents and grids, and text fields of a browser or Electron window. " +
 			"focus, and press on other WPF/browser controls (except Enter on a button or link), take the user's foreground: only with allow_foreground=true after the user agreed; press hands the foreground back once the keys are in, focus keeps it. " +
 			"If an action fails, never fall back to moving the real mouse or bringing the window forward yourself; tell the user. " +
-			"Refs expire when the tree is read again." +
+			"A ref keeps meaning its control while it exists, also after reading other windows. The result adds what changed in the window (or that nothing visibly did): read the window again only when you need all of it, and do not repeat an action that changed nothing without checking why." +
 			mayAsk +
 			"; click or Enter on Delete, Send, Pay and the like); if they did not allow it, do not retry: ask the user.",
 		parameters: Type.Object({
 			ref: Type.String({ description: "e.g. e12, t3 from sidehand_ui_ocr, or @x,y = pixel x,y of the image the last sidehand_capture mode=window returned (t and @ refs: click, double-click, right-click, hover, wheel, drag)" }),
 			action: Type.Union(cmd.ACTIONS.map((a: string) => Type.Literal(a))),
-			value: Type.Optional(Type.String({ description: "text for type, item for select, keys for press, target ref (e, t or @x,y) or 'dx,dy' for drag, direction for wheel" })),
+			value: Type.Optional(Type.String({ description: "text for type and insert, item for select, keys for press, target ref (e, t or @x,y) or 'dx,dy' for drag, direction for wheel" })),
 			allow_foreground: Type.Optional(Type.Boolean({ description: "permit taking the user's foreground window" })),
 		}),
 		executionMode: "sequential",

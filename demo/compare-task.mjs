@@ -155,7 +155,7 @@ const tasks = {
 	},
 
 	async terminator() {
-		const m = new Mcp("npx", ["-y", "terminator-mcp-agent@latest"]);
+		const m = new Mcp("npx", ["-y", "terminator-mcp-agent@0.24.28"]);
 		await m.start();
 		const t0 = performance.now();
 		const base = { process: "Orders", highlight_before_action: false, ui_diff_before_after: false, verify_element_exists: "", verify_element_not_exists: "" };
@@ -177,7 +177,7 @@ const tasks = {
 	},
 
 	async "windows-mcp"() {
-		const m = new Mcp("uvx", ["windows-mcp", "serve"], { ANONYMIZED_TELEMETRY: "false" });
+		const m = new Mcp("uvx", ["--python", "3.14", "windows-mcp@0.9.0", "serve"], { ANONYMIZED_TELEMETRY: "false" });
 		await m.start();
 		const t0 = performance.now();
 		// Snapshot lists each window's interactive elements as `(x,y) <localized role> "name"` under

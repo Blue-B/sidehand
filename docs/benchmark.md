@@ -2,7 +2,7 @@
 
 # How Sidehand was measured
 
-All numbers come from one Windows 11 PC (2560x1440, 100% scale). Tokens are counted with `o200k_base`.
+All numbers come from one Windows 11 PC (2560x1440). The task below ran on 2026-11-30 at 125% scale; the reads were measured earlier at 100%. Tokens are counted with `o200k_base`.
 
 ## The same task with every tool
 
@@ -10,13 +10,14 @@ A note window holds the keyboard and receives simulated typing for the whole run
 
 | Tool | Done | Note without keyboard | Windows that came forward | Cursor moves | Time | Tokens |
 |---|:-:|--:|--:|--:|--:|--:|
-| Sidehand | ✅ | 0 s | 0 | 0 | 2.0 s | 277 |
-| agent-desktop 1.0.2 | ❌ region not set | 2.3 s | 4 | 0 | 2.7 s | 3,411 |
-| Windows-MCP 0.8.8 | ✅ | 49.7 s | 1 | 6 | 65.5 s | 13,425 |
-| Terminator 0.24.28 | ✅ | 67.9 s | 8 | 2 | 68.0 s | 2,488 |
+| Sidehand | ✅ | 0 s | 0 | 0 | 2.5 s | 303 |
+| agent-desktop 1.3.1 | ❌ region not set | 5.2 s | 3 | 0 | 6.9 s | 3,436 |
+| Windows-MCP 0.9.0 | ✅ | 8.5 s | 1 | 6 | 20.2 s | 17,420 |
+| Terminator 0.24.28 | ✅ | 132.7 s | 8 | 2 | 132.7 s | 2,488 |
 
 - agent-desktop: `select` and `expand` on the drop-down returned `ACTION_NOT_SUPPORTED`.
 - Terminator: `select_option` did not find the drop-down, so it clicked it open; `click_element` moves the real cursor and puts it back.
+- Sidehand: 0.6.0 took 3.0 s and 277 tokens in the same run; now the click's result says what changed (`Order submitted: ...`), 26 tokens more.
 - Windows-MCP: brings the app forward (`App` switch) and clicks with the real mouse. Its snapshot lists every window on the desktop, so its token count grows with what you have open.
 - Cua Driver 0.28.2 is not in this task: its telemetry opens a console window on every call, and that window takes the foreground.
 
@@ -26,17 +27,19 @@ Scripts: [demo/compare.ps1](../demo/compare.ps1) runs it, [demo/compare-task.mjs
 
 On a hidden test desktop, each tool reads the same window three times (median time). Terminator and Windows-MCP cannot read on a hidden desktop: Windows-MCP needs a real cursor for its control overlay and refuses every call without one.
 
+Measured on 2026-12-01 with agent-desktop 1.3.1, at 125% scale.
+
 | App | Tokens (Sidehand / agent-desktop) | Elements found | Read time |
 |---|--:|--:|--:|
-| WinForms test app | 250 / 1,289 | 27 / 21 | 559 / 726 ms |
-| WPF test app | 221 / 968 | 26 / 17 | 544 / 867 ms |
-| Order form (demo) | 161 / 740 | 18 / 11 | 539 / 739 ms |
-| Character Map | 268 / 1,069 | 24 / 17 | 505 / 814 ms |
-| System Information | 1,215 / 4,632 | 105 / 70 | 618 / 1849 ms |
-| Edge, a web page | 436 / 8,662 | 37 / 117 | 626 / 1114 ms |
-| VS Code | 1,925 / 7,538 | 169 / 107 | 844 / 1519 ms |
+| WinForms test app | 278 / 1,508 | 30 / 24 | 749 / 198 ms |
+| WPF test app | 431 / 1,712 | 49 / 33 | 826 / 623 ms |
+| Order form (demo) | 161 / 715 | 18 / 11 | 700 / 234 ms |
+| Character Map | 263 / 1,105 | 23 / 17 | 777 / 475 ms |
+| System Information | 1,215 / 1,712 | 105 / 25 | 1,266 / 3,079 ms |
+| Edge, a web page | 580 / 8,052 | 45 / 112 | 1,042 / 763 ms |
+| VS Code | 2,003 / 6,916 | 168 / 98 | 1,090 / 805 ms |
 
-Elements found counts what each tool lists as a ref. agent-desktop found more on the Edge page (it lists the browser's own toolbar buttons); Sidehand found more everywhere else.
+Elements found counts what each tool lists as a ref. agent-desktop found more on the Edge page (it lists the browser's own toolbar buttons); Sidehand found more everywhere else. agent-desktop read faster on six of the seven apps. Each Sidehand read here starts a new PowerShell (about 0.5 s of it); the MCP server and pi keep one running.
 
 ## Reproduce
 

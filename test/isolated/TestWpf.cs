@@ -50,7 +50,8 @@ class TestWpf {
     // Pointer target, same events as the WinForms pad.
     var pad = new Label { Content = "Pad", Height = 50, Background = System.Windows.Media.Brushes.Gainsboro };
     System.Windows.Automation.AutomationProperties.SetName(pad, "Pad");
-    pad.ContextMenu = new ContextMenu(); pad.ContextMenu.Items.Add(new MenuItem { Header = "Pad item" });
+    pad.ContextMenu = new ContextMenu(); var padItem = new MenuItem { Header = "Pad item" }; padItem.Click += (s2, e2) => Log("menu.click"); pad.ContextMenu.Items.Add(padItem);
+    pad.ContextMenu.Closed += (s3, e3) => Log("menu.closed");
     pad.ContextMenuOpening += (s, e) => Log("contextmenu");
     Point down = new Point(); bool hovered = false;
     pad.MouseDown += (s, e) => { down = e.GetPosition(pad); Log("mouse down " + e.ChangedButton); if (e.ClickCount == 2) Log("dblclick"); };

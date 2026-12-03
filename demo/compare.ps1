@@ -86,10 +86,19 @@ try {
       $task = [pscustomobject]@{ ms = [int](($t1 - $t0) / 10000); startMs = $null; calls = $null; errors = @("permission prompts approved: $approved") }
       [Rec]::Armed = $true
     } else {
+    # CPU of everything the tool ran (the job's total minus the demo apps') and the peak memory of its processes.
+    $demoCpu = { $s = 0.0; foreach ($p in @(Get-Process -Name DemoApps, Orders -ErrorAction SilentlyContinue)) { $s += $p.TotalProcessorTime.TotalMilliseconds }; $s }
+    $cpu0 = [Rec]::JobCpuMs() - (& $demoCpu); $peakMb = 0
     $t0 = [DateTime]::UtcNow.Ticks
     $taskPid = [Rec]::Launch("`"$node`" `"$repo\demo\compare-task.mjs`" $tool `"$Out`" $($form.MainWindowHandle.ToInt64())")
     $end = (Get-Date).AddMinutes(4)
-    while ((Get-Process -Id $taskPid -ErrorAction SilentlyContinue) -and (Get-Date) -lt $end) { Assert-NotAborted; Start-Sleep -Milliseconds 250 }
+    while ((Get-Process -Id $taskPid -ErrorAction SilentlyContinue) -and (Get-Date) -lt $end) {
+      Assert-NotAborted
+      $mb = (@(Get-Process | Where-Object { $_.ProcessName -notin 'DemoApps', 'Orders' -and [Rec]::InJob([uint32]$_.Id) }) | Measure-Object -Sum WorkingSet64).Sum / 1MB
+      if ($mb -gt $peakMb) { $peakMb = $mb }
+      Start-Sleep -Milliseconds 250
+    }
+    $cpuMs = [Rec]::JobCpuMs() - (& $demoCpu) - $cpu0
     $t1 = [DateTime]::UtcNow.Ticks
     $task = Get-Content -Raw "$Out\$tool.json" -ErrorAction SilentlyContinue | ConvertFrom-Json
     }
@@ -108,6 +117,7 @@ try {
       reached_note = (Get-Content -Raw -Encoding UTF8 "$log.notes.txt").Length - $got0
       form_activations = @(Get-Content "$Out\$tool.form.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'form.activated' }).Count
       task_ms = $task.ms; server_start_ms = $task.startMs; calls = $task.calls; errors = @($task.errors)
+      cpu_ms = $(if ($agentApps.Contains($tool)) { $null } else { [int]$cpuMs }); peak_mb = $(if ($agentApps.Contains($tool)) { $null } else { [int]$peakMb })
     }
     Stop-Process -Id $form.Id -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 800

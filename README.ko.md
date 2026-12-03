@@ -17,16 +17,15 @@
 
 https://github.com/user-attachments/assets/57c3d01f-3ecc-4868-82ed-3e758b36f430
 
-![내가 메모에 계속 글을 쓰는 동안, 메모 뒤에 가려진 앱 3개를 AI 에이전트 3개가 동시에 채우는 모습](assets/demo.ko.gif)
+![다른 AI 도구에서는 내가 치던 글자가 엑셀에, AI가 친 숫자가 내 문서에 들어가고, Sidehand에서는 각자 자기 창에 들어가는 모습](assets/demo.ko.gif)
 
 Sidehand는 Claude, Codex, Cursor 같은 MCP 클라이언트가 지금 쓰고 있는 창 뒤의 Windows 앱을 읽고 조작하게 해 줍니다. 입력, 클릭, 목록 선택, 화면 읽기를 하면서도 내 마우스를 움직이거나 키보드를 가져가지 않습니다.
 
 ## 왜 Sidehand인가
 
-- 벤치마크 작업 내내 메모 창이 키보드를 지켰습니다. 키보드를 뺏긴 시간 0초, 앞으로 나온 창 0개, 커서 이동 0번입니다.
-- 내 창에 가려진 창에서 일하므로, 앞에 있는 창을 계속 쓸 수 있습니다.
-- 컨트롤 하나를 짧은 한 줄로 돌려줍니다. 같은 작업에 Sidehand는 토큰 277개, 다른 도구는 2,488개에서 13,425개를 썼습니다. 창 하나를 읽을 때 agent-desktop보다 일반적인 앱에서 약 4배에서 5배, Edge 페이지에서 약 20배 적게 씁니다.
-- 작업을 2.0초에 끝냈습니다. 작업을 끝낸 다른 도구인 Windows-MCP와 Terminator는 65.5초와 68.0초가 걸렸습니다.
+- **AI가 일해도 내 키보드와 마우스는 그대로입니다.** 다른 AI 도구는 작업할 창을 맨 앞으로 끌어와서, 내가 치던 글자가 엉뚱한 창에 들어갑니다. 같은 작업을 시켜 보니 Sidehand는 창을 한 번도 앞으로 띄우지 않았고 마우스도 움직이지 않았습니다. 다른 도구는 창을 최대 8번 앞으로 띄우고 키보드를 2분 넘게 가져갔습니다([측정 방법](docs/benchmark.ko.md)).
+- **내 창 뒤에 가려진 창에서 일합니다.** 나는 앞에 있는 창을 계속 씁니다.
+- **빠르고 토큰을 적게 씁니다.** 같은 작업을 2.5초, 토큰 303개로 끝냈습니다. 작업을 끝낸 다른 도구인 Windows-MCP와 Terminator는 20.2초와 132.7초, 토큰 17,420개와 2,488개였습니다. 화면을 스크린샷이 아니라 짧은 글로 읽어서, 창 하나를 읽을 때 agent-desktop보다 토큰을 3.5배에서 14배 적게 씁니다.
 
 ## 시작하기
 
@@ -65,7 +64,7 @@ command가 "npx", args가 ["-y", "sidehand", "mcp"]인 MCP 서버를 추가해.
 
 | | Sidehand | [Claude computer use](https://code.claude.com/docs/en/desktop#let-claude-use-your-computer) | [ChatGPT computer use](https://developers.openai.com/codex/app/computer-use) | [agent-desktop](https://github.com/vercel-labs/agent-desktop) |
 |---|:-:|:-:|:-:|:-:|
-| 작업 중에도 내가 계속 입력 | ✅ | ❌ Windows에서는 다른 창을 숨김 | ❌ Windows에서는 포인터를 움직이고 맨 앞 창을 가져감 | ❌ 창이 4번 앞으로 나옴 |
+| 작업 중에도 내가 계속 입력 | ✅ | ❌ Windows에서는 다른 창을 숨김 | ❌ Windows에서는 포인터를 움직이고 맨 앞 창을 가져감 | ❌ 창이 3번 앞으로 나옴 |
 | 가려진 창에서 작업 | ✅ | ❌ Windows에서는 안 됨 | ❌ Windows에서는 안 됨 | ✅ |
 | 화면을 텍스트로 읽기 | ✅ | 스크린샷 | 스크린샷 | ✅ |
 
@@ -86,7 +85,7 @@ $ sidehand act e12 click
 | 명령 | 하는 일 |
 |---|---|
 | `tree <제목>` | 창의 컨트롤을 텍스트로, 각각 ref(`e4`)와 함께 |
-| `act <ref> <동작> [값]` | `type`, `click`, `select`, `check`, `press`, `wheel`, `drag` 등 |
+| `act <ref> <동작> [값]` | `type`, `insert`, `click`, `select`, `check`, `press`, `wheel`, `drag` 등 |
 | `ocr <제목>` | 직접 그리는 창(게임, Qt, 캔버스)의 글자를 Windows OCR로 읽음, `act`로 누를 수 있는 ref(`t1`)와 함께 |
 | `act @x,y <동작>` | 마지막 `capture window` 이미지의 아무 픽셀이나 클릭, 드래그, 스크롤: 아이콘, 캔버스, 3D 화면 |
 | `wait <제목> <글자>` | 그 글자가 있는 컨트롤이 나타날 때까지(또는 `--gone`) 기다림 |
@@ -117,12 +116,14 @@ $ sidehand mask shot.png "170,185,180,26;170,331,256,22" --style pixelate
 
 ## 뒤에서 되는 것
 
-| | Win32, WinForms | WPF | Chrome, Edge | VS Code |
-|---|:-:|:-:|:-:|:-:|
-| 입력, 클릭, 체크, 선택, 펼치기 | ✅ | ✅ | ✅ (`<select>` 제외) | ✅ 클릭 |
-| 휠, 더블클릭 | ✅ | ✅ UI Automation으로 | ✅ | - |
-| 우클릭, 호버, 드래그 | ✅ | ❌ | ✅ | - |
-| 키와 단축키 | ✅ | 버튼이나 링크에서 Enter, 나머지는 허락 필요 | 입력칸 키 입력, 버튼이나 링크에서 Enter. 나머지는 허락 필요 | 허락 필요 |
+| | Win32, WinForms | WPF | Chrome, Edge | VS Code | Excel, Word |
+|---|:-:|:-:|:-:|:-:|:-:|
+| 입력, 클릭, 체크, 선택, 펼치기 | ✅ | ✅ | ✅ (`<select>` 제외) | ✅ 입력, 클릭 | ✅ 셀, 본문 입력 |
+| 휠, 더블클릭 | ✅ | ✅ | ✅ | - | - |
+| 우클릭, 호버, 드래그 | ✅ | ✅ | ✅ | - | - |
+| 키와 단축키 | ✅ | 버튼이나 링크에서 Enter, 나머지는 허락 필요 | 입력칸 키 입력, 버튼이나 링크에서 Enter. 나머지는 허락 필요 | ✅ 편집기 안에서 | ✅ Word 본문에서 |
+
+파일 탐색기는 이름 칸에 입력해서 파일 이름을 바꿉니다. 파일 목록은 보낸 키(F2, Delete 등)를 무시합니다.
 
 "허락"은 앱이 맨 앞으로 나와도 된다는 `--allow-foreground`입니다.
 마우스 입력을 직접(raw input) 읽는 게임은 메시지로 보낸 클릭을 무시하지만, `capture`와 `ocr`은 됩니다.

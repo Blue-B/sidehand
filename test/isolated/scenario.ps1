@@ -1,4 +1,4 @@
-# Runs inside the hidden test desktop (started by run.ps1). One action per fresh target window,
+﻿# Runs inside the hidden test desktop (started by run.ps1). One action per fresh target window,
 # with a decoy window standing in for the user's app, so every activation is attributable.
 param([string]$Work, [string]$Repo, [string]$AgentDesktop = '', [string]$Cua = '')
 $ErrorActionPreference = 'Stop'
@@ -115,6 +115,11 @@ $cases = @(
   # Every key lands once, shifted and non-ASCII characters included ([char]0xAC00 is Hangul "ga"):
   # a doubled or garbled key never produces this text.
   @('sidehand', 'WinForms', 'press characters', 'Edit "Name"', 'press', "B @ space x Backspace $([char]0xAC00)", "text=B@ $([char]0xAC00)"),
+  @('sidehand', 'WinForms', 'insert text at the caret', 'Edit "Name"', 'insert', "ab $([char]0xAC00)", "text=ab $([char]0xAC00)"),
+  # Refs keep their element across reads: the decoy is read between the tree and the act.
+  @('sidehand', 'WinForms', 'ref after reading another window', 'Button "Apply"', 'click', '', 'apply.click'),
+  # The result says what changed: the status label Apply sets, or that nothing visibly did.
+  @('sidehand', 'WinForms', 'change summary after a click', 'Button "Apply"', 'click', '', 'summary'),
   @('sidehand', 'WinForms', 'right-click', 'Pane "Pad"', 'right-click', '', 'rightclick'),
   @('sidehand', 'WinForms', 'double-click', 'Pane "Pad"', 'double-click', '', 'dblclick'),
   @('sidehand', 'WinForms', 'mouse wheel', 'Pane "Pad"', 'wheel', 'down', 'wheel -120'),
@@ -135,14 +140,19 @@ $cases = @(
   @('sidehand', 'Drawn', 'point click on a downscaled capture', '@red shown', 'click', '', 'drawn.click red square'),
   @('sidehand', 'Drawn', 'point drag to a point', '@red', 'drag', '@blue', 'drawn.drag red square -> blue square'),
   @('sidehand', 'Drawn', 'point click outside SIDEHAND_ALLOW refused', '@red allow', 'click', '', 'drawn.click red square'),
+  @('sidehand', 'Drawn', 'point click on nothing reports no change', '@blank', 'click', '', 'nochange'),
   # WPF ignores posted mouse input and takes keys only when focused: keys must be refused.
   @('sidehand', 'WPF', 'press without consent refused', 'Edit "Name"', 'press', 'Enter', ''),
   # ...except where UI Automation does the same: wheel scrolls the nearest ScrollPattern (here the
-  # item's list), double-click and Enter run the element's Invoke. Right-click has no such route.
+  # item's list), double-click and Enter run the element's Invoke.
   @('sidehand', 'WPF', 'mouse wheel (scroll)', 'ListItem "Row 1"', 'wheel', 'down 3', 'rows.scroll'),
   @('sidehand', 'WPF', 'double-click (default action)', 'DataItem "report.txt"', 'double-click', '', 'grid.edit report.txt'),
   @('sidehand', 'WPF', 'press Enter on a button', 'Button "Apply"', 'press', 'Enter', 'apply.click'),
-  @('sidehand', 'WPF', 'right-click refused', 'Text "Pad"', 'right-click', '', 'contextmenu'),
+  # The rest of the pointer goes in under a borrowed mouse capture.
+  @('sidehand', 'WPF', 'right-click (borrowed capture)', 'Text "Pad"', 'right-click', '', 'contextmenu'),
+  @('sidehand', 'WPF', 'hover (borrowed capture)', 'Text "Pad"', 'hover', '', 'hover'),
+  @('sidehand', 'WPF', 'drag (borrowed capture)', 'Text "Pad"', 'drag', '60,0', 'drag'),
+  @('sidehand', 'WPF', 'double-click without a default action', 'Text "Pad"', 'double-click', '', 'dblclick'),
   @('sidehand', 'WinForms', 'window minimize', '', 'window:minimize', '', 'state Minimized'),
   @('sidehand', 'WinForms', 'window move', '', 'window:move', '30,40', 'moved'),
   @('sidehand', 'WinForms', 'launch an app', '', 'launch', '', 'shown'),
@@ -162,7 +172,10 @@ if ($edge) {
     # Every key arrives, a combination included: only then is the value "c".
     @('sidehand', 'Web', 'press in a text field', 'Edit "Name"', 'press', 'a b ctrl+a c', 'web value=c'),
     # Keys go in after a posted click on the element: fine for a text field, but it would press a button.
-    @('sidehand', 'Web', 'press on a button refused', 'Button "Apply"', 'press', 'a', 'web apply')
+    @('sidehand', 'Web', 'press on a button refused', 'Button "Apply"', 'press', 'a', 'web apply'),
+    @('sidehand', 'Web', 'insert in a text field', 'Edit "Name"', 'insert', 'xy', 'web value=xy'),
+    # A <select> takes the option whose name is typed while it has the page's focus.
+    @('sidehand', 'Web', 'select an option', 'ComboBox "Mode"', 'select', 'Gamma', 'web modeGamma')
   )
 }
 if ($AgentDesktop) {
@@ -225,6 +238,7 @@ foreach ($c in $cases) {
         Start-Sleep -Milliseconds 700
       }
       if (-not $ref) { $ref = '@99999,99999' } # refused as outside the image, so the case fails
+      elseif ($find -like '*blank*') { $x, $y = $ref.Substring(1) -split ','; $ref = "@$([int]$x - 300),$y" } # left of the red square: no label there
       if ($value -like '@*') { $value = Find-Square $seen $value.Substring(1) }
       if ($find -like '*allow*') { $allow = 'Sidehand Test Decoy' }
       $argv = @('-Op', 'act', '-Ref', $ref, '-Action', $action)
@@ -238,6 +252,7 @@ foreach ($c in $cases) {
       }
       $ref = if ($tree -match "(?m)^\s*([et]\d+) $([regex]::Escape($find))") { $Matches[1] } else { 'e0' }
       if ($value -like '"*' -and $tree -match "(?m)^\s*(t\d+) $([regex]::Escape($value))") { $value = $Matches[1] }
+      if ($label -like '*after reading another window') { [void](Sidehand @('-Op', 'tree', '-Title', 'Sidehand Test Decoy')) }
       $argv = if ($action -eq 'target') { @('-Op', 'target', '-Ref', $ref) } else { @('-Op', 'act', '-Ref', $ref, '-Action', $action.TrimEnd('+')) }
       if ($value) { $argv += @('-Value', $value) }
       if ($action.EndsWith('+')) { $argv += '-AllowForeground' }
@@ -272,6 +287,8 @@ foreach ($c in $cases) {
            elseif ($value) { Native $AgentDesktop @($action, $ref, $value) }
            else { Native $AgentDesktop @($action, $ref) }
     $ms = $sw.ElapsedMilliseconds
+    if ($label -like 'change summary*' -and $out -match '(?m)^~ e\d+ Text "applied:') { Add-Content -Encoding UTF8 $log "$(Tick)`ttarget`tsummary" }
+    if ($label -like '*no change' -and $out -match 'no visible change') { Add-Content -Encoding UTF8 $log "$(Tick)`ttarget`tnochange" }
     Start-Sleep -Milliseconds 500 # late activation messages still land inside this case
     if ($appName -eq 'Web') {
       if ($out -match 'value="([^"]*)"') { Add-Content -Encoding UTF8 $log "$(Tick)`ttarget`tweb value=$($Matches[1])" }
@@ -284,6 +301,34 @@ foreach ($c in $cases) {
     Get-Process TestWinForms -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $decoy.Id -and $_.Path -like "$Work\*" } | Stop-Process -Force -ErrorAction SilentlyContinue
   }
 }
+
+# A WPF context menu: right-click opens it as a window of its own, named on the result's "opened:" line,
+# and its item is clicked (Invoke), without activating the app. (Escape on the menu, WM_CANCELMODE, closes it
+# on the real desktop only: here the menu does not hold the mouse capture, so it is not tested here.)
+function Wpf-Menu-Case([string]$label, [string]$expect, [string]$action, [string]$value) {
+  $script:n++
+  $log = Join-Path $Work "case$($script:n).log"
+  $target = Start-App 'TestWpf.exe' 'target' $log
+  Start-Sleep -Milliseconds 700
+  $decoy = Start-App 'TestWinForms.exe' 'decoy' $log
+  Start-Sleep -Milliseconds 800
+  try {
+    $tree = Sidehand @('-Op', 'tree', '-Title', $apps.WPF.title)
+    $pad = if ($tree -match '(?m)^\s*(e\d+) Text "Pad"') { $Matches[1] } else { 'e0' }
+    $opened = Sidehand @('-Op', 'act', '-Ref', $pad, '-Action', 'right-click')
+    $menu = if ($opened -match 'opened: .*?\((0x[0-9A-F]+)\)') { $Matches[1] } else { 'none' }
+    $items = Sidehand @('-Op', 'tree', '-Title', $menu)
+    $item = if ($items -match '(?m)^\s*(e\d+) MenuItem "Pad item"') { $Matches[1] } else { 'e0' }
+    $t0 = Tick; $sw = [Diagnostics.Stopwatch]::StartNew()
+    $argv = @('-Op', 'act', '-Ref', $item, '-Action', $action)
+    if ($value) { $argv += @('-Value', $value) }
+    $out = Sidehand $argv
+    $ms = $sw.ElapsedMilliseconds
+    Start-Sleep -Milliseconds 500
+    $results.Add([pscustomobject]@{ n = $script:n; tool = 'sidehand'; app = 'WPF'; label = $label; expect = $expect; t0 = $t0; t1 = (Tick); ms = $ms; log = $log; output = "menu=$menu`n$($out.Trim())" })
+  } finally { foreach ($p in $target, $decoy) { try { $p.Kill() } catch {} } }
+}
+Wpf-Menu-Case 'context menu item click' 'menu.click' 'click' ''
 
 # The activity indicator: an act shows it while the user's window (the decoy) keeps the foreground;
 # its Stop button, clicked with posted messages, makes the next act refused (reading still works), and
@@ -391,11 +436,14 @@ IsoCase 'capture on the isolated desktop' { W capture.ps1 @('-Mode', 'window', '
   $b.Dispose(); $out -match 'PrintWindow' -and $colors.Count -gt 10
 }
 $decoy = Start-App 'TestWinForms.exe' 'decoy' $isoLog
-IsoCase 'outer refs stay on the outer desktop' { [void](Sidehand @('-Op', 'tree', '-Title', 'Sidehand Test Decoy')); W uia.ps1 @('-Op', 'act', '-Ref', 'e1', '-Action', 'click') } { $out -match 'not on the isolated desktop' }
+IsoCase 'outer refs stay on the outer desktop' { W uia.ps1 @('-Op', 'act', '-Ref', (Ref (Sidehand @('-Op', 'tree', '-Title', 'Sidehand Test Decoy')) 'Button "Apply"'), '-Action', 'click') } { $out -match 'not on the isolated desktop' }
 IsoCase 'WPF on the isolated desktop' {
   [void](W uia.ps1 @('-Op', 'launch', '-Value', (Q (Join-Path $Work 'TestWpf.exe')), '-Arguments', (Q "target `"$isoLog`"")))
   W uia.ps1 @('-Op', 'act', '-Ref', (Ref (W uia.ps1 @('-Op', 'tree', '-Title', (Q 'Sidehand Test WPF target'))) 'Edit "Name"'), '-Action', 'type', '-Value', 'wpf!')
 } { Seen 'text len=4' $t0 }
+IsoCase 'WPF keys on the isolated desktop' {
+  W uia.ps1 @('-Op', 'act', '-Ref', (Ref (W uia.ps1 @('-Op', 'tree', '-Title', (Q 'Sidehand Test WPF target'))) 'Edit "Name"'), '-Action', 'press', '-Value', 'z')
+} { Seen 'text len=5' $t0 }
 IsoCase 'OCR click on the isolated desktop' {
   [void](W uia.ps1 @('-Op', 'launch', '-Value', (Q $wf), '-Arguments', (Q "drawn `"$isoLog`"")))
   for ($try = 0; $try -lt 3 -and ($ref = Ref ($tree = W uia.ps1 @('-Op', 'ocr', '-Title', (Q 'Sidehand Test Drawn'))) '"Save report"') -eq 'e0'; $try++) { Start-Sleep -Milliseconds 700 }
@@ -426,4 +474,4 @@ $undone = @($logged | Where-Object { $_.action -eq 'undo' -and $_.ok })
 if ($typed.Count -lt 4 -or $undone.Count -ne 5 -or (Get-Content -Raw -Encoding UTF8 $logFile) -match 'hello') {
   throw "action log: $($typed.Count) type and $($undone.Count) undo lines as expected (want 4 and 5), or it holds the typed text:`n$(Get-Content -Raw -Encoding UTF8 $logFile)"
 }
-Remove-Item (Join-Path $env:TEMP "sidehand-uia-$env:SIDEHAND_SESSION.txt"), (Join-Path $env:TEMP "sidehand-points-$env:SIDEHAND_SESSION.txt") -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $env:TEMP "sidehand-uia-$env:SIDEHAND_SESSION.*"), (Join-Path $env:TEMP "sidehand-points-$env:SIDEHAND_SESSION.txt") -ErrorAction SilentlyContinue

@@ -38,7 +38,7 @@ $apps = @(
   @('msinfo32', '*', "$env:WINDIR\System32\msinfo32.exe", '', 'msinfo32.exe')
 )
 if ($edge) { $apps += ,@('edge', 'Sidehand Web Test*', $edge, "--user-data-dir=`"$Work\edge`" --no-first-run --no-default-browser-check --force-renderer-accessibility --new-window `"file:///$($Work.Replace('\','/'))/page.html`"", 'msedge.exe') }
-if (Test-Path $code) { $apps += ,@('vscode', 'Welcome - Visual Studio Code', $code, "--user-data-dir `"$Work\vscode`" --extensions-dir `"$Work\vscode-ext`" --new-window --disable-workspace-trust --force-renderer-accessibility", 'Code.exe') }
+if (Test-Path $code) { $apps += ,@('vscode', '*Visual Studio Code', $code, "--user-data-dir `"$Work\vscode`" --extensions-dir `"$Work\vscode-ext`" --new-window --disable-workspace-trust --force-renderer-accessibility", 'Code.exe') }
 
 $times = [ordered]@{}
 foreach ($a in $apps) {

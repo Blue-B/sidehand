@@ -17,16 +17,15 @@
 
 https://github.com/user-attachments/assets/478a9769-6333-49dd-843c-7be7e5b0d2a5
 
-![你在便笺里继续打字的同时，三个 AI 智能体同时填写藏在便笺后面的三个应用](assets/demo.gif)
+![使用其他 AI 工具时，你打的字跑进 Excel，它输入的数字跑进你的文档；使用 Sidehand 时，各自进入自己的窗口](assets/demo.gif)
 
 Sidehand 让 Claude、Codex、Cursor 或任何 MCP 客户端读取并操作你当前窗口后面的 Windows 应用。它可以输入文字、点击、从列表中选择，并把界面读成文本，全程不移动你的鼠标，也不抢你的键盘。
 
 ## 为什么用 Sidehand
 
-- 在基准测试任务中，你的便笺始终握着键盘：被占用 0 秒，没有窗口跳到前台，光标一次也没动。
-- 它在被你的窗口遮住的窗口里工作，你可以继续使用前面的窗口。
-- 每个控件只占一行短文本：同一任务 Sidehand 用了 277 个 token，其他工具用了 2,488 到 13,425 个。读取一个窗口时，在常见应用上 token 用量约为 agent-desktop 的 1/4 到 1/5，在 Edge 网页上约为 1/20。
-- 它用 2.0 秒完成任务。另外两个完成任务的工具 Windows-MCP 和 Terminator 分别用了 65.5 秒和 68.0 秒。
+- **AI 工作时，你的键盘和鼠标还是你的。** 其他 AI 工具会把要操作的窗口拉到最前面，你正在打的字就会跑进别的窗口。同一任务中，Sidehand 一次也没有把窗口拉到前台，也没有移动光标；其他工具最多把窗口拉到前台 8 次，占用键盘超过 2 分钟（[测量方法](docs/benchmark.md)）。
+- **它在你窗口后面的窗口里工作**，你可以继续使用前面的窗口。
+- **快，而且省 token。** 同一任务用时 2.5 秒、303 个 token；另外两个完成任务的工具 Windows-MCP 和 Terminator 分别用了 20.2 秒和 132.7 秒、17,420 和 2,488 个 token。它把界面读成简短的文本而不是截图，读取一个窗口的 token 用量是 agent-desktop 的 1/3.5 到 1/14。
 
 ## 快速开始
 
@@ -65,7 +64,7 @@ MCP 服务器，command 为 "npx"，args 为 ["-y", "sidehand", "mcp"]。
 
 | | Sidehand | [Claude computer use](https://code.claude.com/docs/en/desktop#let-claude-use-your-computer) | [ChatGPT computer use](https://developers.openai.com/codex/app/computer-use) | [agent-desktop](https://github.com/vercel-labs/agent-desktop) |
 |---|:-:|:-:|:-:|:-:|
-| 它工作时你能继续打字 | ✅ | ❌ 在 Windows 上会隐藏你的其他窗口 | ❌ 在 Windows 上会移动指针并占据前台 | ❌ 窗口跳到前台 4 次 |
+| 它工作时你能继续打字 | ✅ | ❌ 在 Windows 上会隐藏你的其他窗口 | ❌ 在 Windows 上会移动指针并占据前台 | ❌ 窗口跳到前台 3 次 |
 | 能操作被遮住的窗口 | ✅ | ❌ 在 Windows 上不行 | ❌ 在 Windows 上不行 | ✅ |
 | 以文本方式读取应用 | ✅ | 截图 | 截图 | ✅ |
 
@@ -86,7 +85,7 @@ $ sidehand act e12 click
 | 命令 | 作用 |
 |---|---|
 | `tree <标题>` | 以文本列出窗口中的控件，每个带一个 ref（`e4`） |
-| `act <ref> <动作> [值]` | `type`、`click`、`select`、`check`、`press`、`wheel`、`drag` 等 |
+| `act <ref> <动作> [值]` | `type`、`insert`、`click`、`select`、`check`、`press`、`wheel`、`drag` 等 |
 | `ocr <标题>` | 用 Windows OCR 读取自绘窗口（游戏、Qt、画布）中的文字，带可供 `act` 点击的 ref（`t1`） |
 | `act @x,y <动作>` | 点击、拖动或滚动上一次 `capture window` 图像中的任意像素：图标、画布、3D 视图 |
 | `wait <标题> <文字>` | 等待包含该文字的控件出现（或用 `--gone` 等它消失） |
@@ -117,12 +116,14 @@ $ sidehand mask shot.png "170,185,180,26;170,331,256,22" --style pixelate
 
 ## 后台可以做什么
 
-| | Win32、WinForms | WPF | Chrome、Edge | VS Code |
-|---|:-:|:-:|:-:|:-:|
-| 输入、点击、勾选、选择、展开 | ✅ | ✅ | ✅（`<select>` 除外） | ✅ 点击 |
-| 滚轮、双击 | ✅ | ✅ 通过 UI Automation | ✅ | - |
-| 右键、悬停、拖动 | ✅ | ❌ | ✅ | - |
-| 按键和快捷键 | ✅ | 按钮或链接上的 Enter；其他需要同意 | 文本框中的按键、按钮或链接上的 Enter；其他需要同意 | 需要同意 |
+| | Win32、WinForms | WPF | Chrome、Edge | VS Code | Excel、Word |
+|---|:-:|:-:|:-:|:-:|:-:|
+| 输入、点击、勾选、选择、展开 | ✅ | ✅ | ✅（`<select>` 除外） | ✅ 输入、点击 | ✅ 单元格和正文输入 |
+| 滚轮、双击 | ✅ | ✅ | ✅ | - | - |
+| 右键、悬停、拖动 | ✅ | ✅ | ✅ | - | - |
+| 按键和快捷键 | ✅ | 按钮或链接上的 Enter；其他需要同意 | 文本框中的按键、按钮或链接上的 Enter；其他需要同意 | ✅ 在编辑器中 | ✅ 在 Word 正文中 |
+
+文件资源管理器：在名称框中输入即可重命名文件；文件列表会忽略发送给它的按键（如 F2、Delete）。
 
 “同意”指 `--allow-foreground`，即允许它占据前台。
 直接读取原始鼠标输入（raw input）的游戏会忽略投递的点击，但 `capture` 和 `ocr` 仍然可用。

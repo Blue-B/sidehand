@@ -4,19 +4,19 @@
   "foreground_changes": 0,
   "note_without_keyboard_s": 0.0,
   "cursor_moves": 0,
-  "task_s": 2.0,
+  "task_s": 2.5,
   "calls": 7,
-  "tokens": 277,
+  "tokens": 303,
   "errors": []
  },
  "agent-desktop": {
   "completed": false,
-  "foreground_changes": 4,
-  "note_without_keyboard_s": 2.3,
+  "foreground_changes": 3,
+  "note_without_keyboard_s": 5.2,
   "cursor_moves": 0,
-  "task_s": 2.7,
+  "task_s": 6.9,
   "calls": 10,
-  "tokens": 3411,
+  "tokens": 3436,
   "errors": [
    "select: Target is not actionable: supported_action (Select or Click is not available)",
    "expand: Target is not actionable: supported_action (Expand is not available)",
@@ -26,9 +26,9 @@
  "terminator": {
   "completed": true,
   "foreground_changes": 8,
-  "note_without_keyboard_s": 67.9,
+  "note_without_keyboard_s": 132.7,
   "cursor_moves": 2,
-  "task_s": 68.0,
+  "task_s": 132.7,
   "calls": 9,
   "tokens": 2488,
   "errors": [
@@ -38,11 +38,11 @@
  "windows-mcp": {
   "completed": true,
   "foreground_changes": 1,
-  "note_without_keyboard_s": 49.7,
+  "note_without_keyboard_s": 8.5,
   "cursor_moves": 6,
-  "task_s": 65.5,
+  "task_s": 20.2,
   "calls": 11,
-  "tokens": 13425,
+  "tokens": 17420,
   "errors": []
  }
 }

@@ -258,6 +258,13 @@ if (process.platform !== "win32") {
 	assert.equal(r.content[0].text, "ok ran");
 	assert.match(r.questions[0].message, /close the window "Notes" \(notes\.exe\)/);
 	assert.equal(ran(), before + 1);
+	// allow_foreground is the agent's claim that the user agreed to give up the keyboard: the user is asked, even in an allowed app.
+	before = ran();
+	r = await s.call("ui_act", { ref: "e1", action: "press", value: "ctrl+s", allow_foreground: true }, pick("No"));
+	assert.ok(r.isError, JSON.stringify(r));
+	assert.match(r.questions[0].message, /press ctrl\+s on button "Apply" in "Notes" \(notes\.exe\), bringing that window to the front and taking your keyboard/);
+	assert.doesNotMatch(r.questions[0].message, /hard to undo/);
+	assert.equal(ran(), before, "a declined foreground action never reaches PowerShell");
 	await s.close();
 	assert.ok(!existsSync(join(config, "approvals.json")), "Allow once is not saved");
 	// The client goes away while the user is being asked: the call is answered "not run" and never acts.

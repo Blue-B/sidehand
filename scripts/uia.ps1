@@ -4,7 +4,7 @@
     -Op wait  -Title "<substring>" -Filter text [-Gone] [-TimeoutMs N]     poll until an element line matches (or none does)
     -Op ocr   -Title "<substring>"         text lines read by Windows OCR, with refs (t1, t2, ...) for clicks
     -Op act   -Ref eN -Action click|type|check|uncheck|select|expand|collapse|scroll|focus
-                      |right-click|double-click|hover|wheel|drag|press [-Value "..."] [-AllowForeground]
+                      |right-click|double-click|hover|wheel|drag|press|insert [-Value "..."] [-AllowForeground]
               -Ref tN (from ocr) or @x,y (a pixel of the last window capture, capture.ps1): pointer actions only
     -Op window -Title "<substring>" -Action move|resize|minimize|restore|close [-Value "x,y" | "w,h"]
     -Op launch -Value <path, app name, document or URL> [-Arguments "..."]
@@ -17,7 +17,8 @@
   Run on the isolated desktop (isolated.ps1 sets SIDEHAND_ISOLATED), launch fails unless a window opens there,
   and act refuses refs of a window on another desktop.
   -Title is a handle from list.ps1 (0x...), an exact title, or else part of one (case-insensitive).
-  Refs from the last tree/wait/ocr call are cached in %TEMP%\sidehand-uia[-<SIDEHAND_SESSION>].txt as UIA RuntimeIds.
+  e-refs are cached in %TEMP%\sidehand-uia[-<SIDEHAND_SESSION>].txt as UIA RuntimeIds and keep their element for the
+  session, across reads of any window (SidehandUia.cs RefStore); t-refs of the last ocr are in sidehand-uia[-...].ocr.txt.
   The engine (SidehandUia.cs, Import-UiaEngine in lib.ps1) is compiled once into %LOCALAPPDATA%\sidehand and reused.
   While the user has pressed Stop (%LOCALAPPDATA%\sidehand\stop-<desktop> exists) act, undo, window, launch and a
   clipboard write are refused; reads still work.
@@ -34,7 +35,7 @@ param(
   [int]$TimeoutMs = 10000,
   [string]$Ref = "",
   [ValidateSet('click','type','check','uncheck','select','expand','collapse','scroll','focus',
-    'right-click','double-click','hover','wheel','drag','press','move','resize','minimize','restore','close')]
+    'right-click','double-click','hover','wheel','drag','press','insert','move','resize','minimize','restore','close')]
   [string]$Action = 'click',
   [string]$Value = "",
   [string]$Arguments = "",
@@ -121,7 +122,12 @@ if ($Op -eq 'clipboard') {
     Write-OpLog
     "ok clipboard set ($($Value.Length) chars); this replaced the user's clipboard"
   }
-  else { $c = Get-Clipboard -Raw; if ($null -eq $c) { '(clipboard holds no text)' } else { $c } }
+  else {
+    # Password managers (KeePass, 1Password, Bitwarden) mark what they copy as private to clipboard readers.
+    $formats = try { @([Windows.Forms.Clipboard]::GetDataObject().GetFormats()) } catch { @() }
+    if ($formats -contains 'ExcludeClipboardContentFromMonitorProcessing' -or $formats -contains 'Clipboard Viewer Ignore') { '(the clipboard holds something an app marked as private, such as a copied password; sidehand does not read it)' }
+    else { $c = Get-Clipboard -Raw; if ($null -eq $c) { '(clipboard holds no text)' } else { $c } }
+  }
   return
 }
 Import-UiaEngine
@@ -131,12 +137,15 @@ trap [System.Management.Automation.MethodInvocationException] { $m = $_.Exceptio
 # launch/watch: the window in front is the launched app's if it belongs to the new process or to an
 # already running instance of the same exe (that one brings itself forward despite the lock). Any other
 # window (Start, a credential prompt, an app the user opened) means the user switched: leave it alone.
+# A folder opens in Explorer's own running process: a new Explorer window is the launched one.
 $isOurs = {
   $h = [SidehandNative]::GetForegroundWindow(); $p = [uint32]0; [void][SidehandNative]::GetWindowThreadProcessId($h, [ref]$p)
-  $p -ne 0 -and ($p -eq $appPid -or ((Get-Process -Id $p -ErrorAction SilentlyContinue).Path -eq $appPath))
+  $proc = if ($p) { Get-Process -Id $p -ErrorAction SilentlyContinue }
+  $p -ne 0 -and ($p -eq $appPid -or $proc.Path -eq $appPath -or ($folder -and $before -notcontains $h -and $proc.ProcessName -eq 'explorer'))
 }
 # On the private isolated desktop any new window is the launched app's (a stub such as notepad.exe shows none of its own).
-$findNew = { Get-WindowList | Where-Object { $before -notcontains $_.Handle -and ($appPid -eq 0 -or $env:SIDEHAND_ISOLATED -or $_.ProcessId -eq $appPid) } | Select-Object -First 1 }
+# The largest: a browser's translate bubble can show up next to its window.
+$findNew = { Get-WindowList | Where-Object { $before -notcontains $_.Handle -and ($appPid -eq 0 -or $env:SIDEHAND_ISOLATED -or $_.ProcessId -eq $appPid -or (Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue).Path -eq $appPath) } | Sort-Object { $_.W * $_.H } -Descending | Select-Object -First 1 }
 # Every top-level window on this process's desktop, shown or not (for isolated.ps1's desktop, SIDEHAND_ISOLATED).
 function Get-DesktopWindows {
   $all = New-Object System.Collections.Generic.List[IntPtr]
@@ -145,11 +154,8 @@ function Get-DesktopWindows {
 }
 # The ref cache is shared with the worker on the user's desktop: refs of a window there are its to act on.
 if ($env:SIDEHAND_ISOLATED -and $Op -in 'act', 'target' -and $Ref) {
-  $refFile = if ($Ref -like '@*') { $SidehandPointsPath } else { $cachePath }
-  if (Test-Path $refFile) {
-    $h = [long](Get-Content $refFile -TotalCount 1)
-    if (-not (Get-DesktopWindows | Where-Object { $_.ToInt64() -eq $h })) { $acting = $false; throw "the window of these refs is not on the isolated desktop" } # not an action: the user's worker takes it
-  }
+  $h = [SidehandUia]::RefWindow($cachePath, $SidehandPointsPath, $Ref)
+  if ($h -and -not (Get-DesktopWindows | Where-Object { $_.ToInt64() -eq $h })) { $acting = $false; throw "the window of these refs is not on the isolated desktop" } # not an action: the user's worker takes it
 }
 try {
   switch ($Op) {
@@ -202,7 +208,7 @@ try {
         $cache.Add("$id`t$([int](($x1 + $x2) / 2 * $k)),$([int](($y1 + $y2) / 2 * $k))`t$($l.Text)")
         "$id `"$($l.Text)`" @$($phys.Left + [int]($x1 * $k)),$($phys.Top + [int]($y1 * $k)) $([int](($x2 - $x1) * $k))x$([int](($y2 - $y1) * $k))"
       }
-      [System.IO.File]::WriteAllLines($cachePath, $cache)
+      [System.IO.File]::WriteAllLines([SidehandUia]::OcrPath($cachePath), $cache)
       "window: $($w.Title)  ($(@($lines).Count) text lines by OCR, $($engine.RecognizerLanguage.LanguageTag))"
       $lines
     }
@@ -230,7 +236,11 @@ try {
       $before = @(Get-WindowList | ForEach-Object { $_.Handle })
       $fg = New-Object 'SidehandUia+Foreground'
       $launchStart = Get-Date
-      $appPid = $logPid = [SidehandUia]::Launch($Value, $Arguments)
+      $folder = Test-Path -LiteralPath $Value -PathType Container
+      # The process name its window may come from: a single-instance app (a browser, Explorer for a folder) hands
+      # the request to its running process, whose new window is then the one to keep in the back.
+      $appName = if ($folder) { 'explorer' } else { [IO.Path]::GetFileNameWithoutExtension("$((Resolve-LaunchExe $Value)[0])").ToLower() }
+      $appPid = $logPid = [SidehandUia]::Launch($Value, $Arguments, $appName)
       $new = $null
       $gaveBack = [SidehandUia]::LaunchGaveBack -gt 0
       $appPath = try { (Get-Command $Value -ErrorAction Stop).Source } catch { $Value }
@@ -239,7 +249,7 @@ try {
       # ready by then; the state goes through the environment, so nothing is quoted.
       # On the isolated desktop there is no user's window to protect.
       if (-not $env:SIDEHAND_ISOLATED) {
-        $env:SIDEHAND_LAUNCH_WATCH = ConvertTo-Json -Compress @{ before = @($before | ForEach-Object { $_.ToInt64() }); user = $fg.Before.ToInt64(); since = $fg.Since; app = $appPid; path = $appPath }
+        $env:SIDEHAND_LAUNCH_WATCH = ConvertTo-Json -Compress @{ before = @($before | ForEach-Object { $_.ToInt64() }); user = $fg.Before.ToInt64(); since = $fg.Since; app = $appPid; path = $appPath; folder = $folder }
         try { Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Op', 'watch' }
         finally { Remove-Item Env:SIDEHAND_LAUNCH_WATCH }
       }
@@ -273,7 +283,7 @@ try {
     }
     'watch' {
       $w = $env:SIDEHAND_LAUNCH_WATCH | ConvertFrom-Json
-      $before = @($w.before | ForEach-Object { [IntPtr][long]$_ }); $appPid = $w.app; $appPath = $w.path
+      $before = @($w.before | ForEach-Object { [IntPtr][long]$_ }); $appPid = $w.app; $appPath = $w.path; $folder = $w.folder
       $fg = New-Object 'SidehandUia+Foreground' -ArgumentList ([IntPtr][long]$w.user), ([uint32]$w.since)
       # Like launch: up to 10 s for the window, then 3 s more.
       $shown = $null
@@ -293,7 +303,7 @@ try {
           $t.type = 'point'; $t.control = $Ref; $h = [IntPtr][long](Get-Content $SidehandPointsPath -TotalCount 1)
         } else {
           $t.type, $t.control = [SidehandUia]::Describe($cachePath, $Ref) -split "`t", 2
-          $h = [IntPtr][long](Get-Content $cachePath -TotalCount 1)
+          $h = [IntPtr][SidehandUia]::RefWindow($cachePath, $SidehandPointsPath, $Ref)
         }
         $sb = New-Object System.Text.StringBuilder 512; [void][SidehandNative]::GetWindowText($h, $sb, $sb.Capacity); $t.window = "$sb"
         $procId = [uint32]0; [void][SidehandNative]::GetWindowThreadProcessId($h, [ref]$procId)
@@ -312,14 +322,11 @@ try {
     }
     'act' {
       if (-not $Ref) { throw "act requires -Ref" }
-      # A point ref (@x,y) is on the window of the last capture, any other ref on the last read window.
-      $refFile = if ($Ref -like '@*') { $SidehandPointsPath } else { $cachePath }
-      if ($SidehandAllow.Count -and (Test-Path $refFile)) {
-        $h = [long](Get-Content $refFile -TotalCount 1)
-        if (-not (Get-WindowList | Where-Object { $_.Handle.ToInt64() -eq $h })) { throw "that window is not in SIDEHAND_ALLOW; read an allowed window first" }
-      }
+      # A point ref (@x,y) is on the window of the last capture, a t-ref on that of the last ocr, an e-ref on its own.
+      $h = [SidehandUia]::RefWindow($cachePath, $SidehandPointsPath, $Ref)
+      if ($SidehandAllow.Count -and $h -and -not (Get-WindowList | Where-Object { $_.Handle.ToInt64() -eq $h }) -and -not (Get-PopupOf ([IntPtr]$h))) { throw "that window is not in SIDEHAND_ALLOW; read an allowed window first" }
       $target = New-Object System.Text.StringBuilder 256
-      if (Test-Path $refFile) { [void][SidehandNative]::GetWindowText([IntPtr][long](Get-Content $refFile -TotalCount 1), $target, 256) }
+      if ($h) { [void][SidehandNative]::GetWindowText([IntPtr]$h, $target, 256) }
       Show-Activity "$Action in $target"
       [SidehandUia]::Act($cachePath, $SidehandPointsPath, $Ref, $Action, $Value, [bool]$AllowForeground)
     }

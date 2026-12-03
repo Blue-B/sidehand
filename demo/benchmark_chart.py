@@ -12,9 +12,9 @@ root = Path(__file__).resolve().parent.parent
 bench = json.loads((root / "test/isolated/bench-results.json").read_text(encoding="utf-8"))
 apps = bench["apps"]
 cmp = json.loads((root / "demo/compare-results.json").read_text(encoding="utf-8"))
-SH, AD, CUA, TM, WM = "Sidehand", "agent-desktop 1.0.2", "Cua Driver 0.28.2", "Terminator 0.24.28", "Windows-MCP 0.8.8"
+SH, AD, CUA, TM, WM = "Sidehand", "agent-desktop 1.3.1", "Cua Driver 0.28.2", "Terminator 0.24.28", "Windows-MCP 0.9.0"
 NAMES = {"sidehand": SH, "agent-desktop": AD, "terminator": TM, "windows-mcp": WM}
-SIZE_KB = 135  # npm pack: unpacked size
+SIZE_KB = 303  # npm pack: unpacked size
 
 
 def total(tool, key):
@@ -23,6 +23,8 @@ def total(tool, key):
 
 read_tok = {t: total(t, "tokens") for t in ("sidehand", "agent-desktop")}
 read_ms = {t: round(total(t, "ms") / len(apps)) for t in ("sidehand", "agent-desktop")}
+ms_max = max(read_ms.values())
+sh_faster = sum(1 for a in apps.values() if a["sidehand"]["ms"] < a["agent-desktop"]["ms"])
 # Other tools in the order of the first panel (least time without a keyboard first).
 order = sorted(cmp, key=lambda t: (t != "sidehand", cmp[t]["note_without_keyboard_s"]))
 
@@ -73,14 +75,15 @@ def panels(ko: bool):
          [(SH, read_tok["sidehand"] / read_tok["agent-desktop"], k(read_tok["sidehand"])),
           (AD, 1.0, k(read_tok["agent-desktop"]))]),
         (T("Time to read a window", "창 하나 읽는 시간"),
-         T(f"Average over the same {len(apps)} apps; Sidehand was faster on every one. Lower is better",
-           f"같은 앱 {len(apps)}개 평균, 7개 모두 Sidehand가 더 빠름. 낮을수록 좋음"),
-         T(f"{read_ms['agent-desktop'] / read_ms['sidehand']:.1f}x faster", f"{read_ms['agent-desktop'] / read_ms['sidehand']:.1f}배 빠름"),
-         [(SH, read_ms["sidehand"] / read_ms["agent-desktop"], f"{read_ms['sidehand']} ms"),
-          (AD, 1.0, f"{read_ms['agent-desktop']} ms")]),
+         T(f"Average over the same {len(apps)} apps; Sidehand was faster on {sh_faster} of them. Lower is better",
+           f"같은 앱 {len(apps)}개 평균, Sidehand가 더 빠른 앱 {sh_faster}개. 낮을수록 좋음"),
+         T(f"{read_ms['agent-desktop'] / read_ms['sidehand']:.1f}x faster", f"{read_ms['agent-desktop'] / read_ms['sidehand']:.1f}배 빠름")
+         if read_ms["sidehand"] < read_ms["agent-desktop"] else T("agent-desktop is faster", "agent-desktop이 더 빠름"),
+         [(SH, read_ms["sidehand"] / ms_max, f"{read_ms['sidehand']} ms"),
+          (AD, read_ms["agent-desktop"] / ms_max, f"{read_ms['agent-desktop']} ms")]),
         (T("Install size", "설치 크기"), T("Lower is better", "낮을수록 좋음"),
          T(f"{31 * 1024 // SIZE_KB // 10 * 10}x smaller", f"{31 * 1024 // SIZE_KB // 10 * 10}배 이상 작음"),
-         [(SH, SIZE_KB / (31 * 1024), f"{SIZE_KB} KB"), (CUA, 1.0, "31 MB"), (AD, 29 / 31, "29 MB")]),
+         [(SH, SIZE_KB / (31 * 1024), f"{SIZE_KB} KB"), (CUA, 1.0, "31 MB"), (AD, 1.0, "31 MB")]),
     ]
 
 

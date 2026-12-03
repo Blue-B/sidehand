@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.7.0 (unreleased)
+
+Tested on the real desktop (Windows 11, 2560x1440 at 125%) behind the user's own windows with Excel, Word, File Explorer, Settings, Chrome and VS Code, and on the hidden desktop with Chrome, VS Code, VLC (Qt) and a console.
+
+### Added
+
+- After an action, the result says what it did to the window: `changed in the window:` with `+` new, `~` changed and `-` gone controls by ref, `opened: window "Save As"` for a dialog or menu, the whole window when most of it changed, and `no visible change ... 0.5 s after the action` when nothing moved. OCR and point refs compare the window's picture instead. Repeats of the window's title (a browser's pane, document and tab) and rows an app rebuilt unchanged (Explorer after a rename) are left out; a long status or log line shows the part that changed. Reading the window again after an action is usually no longer needed.
+- `insert`: types text at the caret as keys (WM_CHAR, newlines as Enter), without the foreground, in Word and Outlook's editor, Excel cells, code editors (VS Code), web text fields and classic controls. Korean and other non-ASCII text works.
+- `press` reaches Word's page and Excel's grid without the foreground (it goes to the child window that draws them).
+- Refs keep their element for the session: reading another window, or the same one again, no longer invalidates them, and a ref never names a second element. A ref whose element is gone, or whose id now belongs to another kind of element, fails as stale instead of acting on something else.
+- `tree` with a filter shows the whole text of the matching lines instead of the first 100 characters; grid cells (Excel) show their content.
+- WPF: right-click (its menu opens, and its items can be clicked), hover, drag, and double-click on an element with no default action, in the background. Sidehand lends the window the mouse capture for a moment and sends the messages; the cursor and the foreground stay as they were (tested on the real desktop and the hidden desktop). `press Escape` on an open WPF menu closes it. It is refused while the app's window is in front (the capture would then be the user's real mouse).
+- WPF: on the isolated desktop, `press` and `insert` work without `allow_foreground` (the window is told it is active; nobody works there).
+
+### Fixed
+
+- `type` reported success when the app kept its old value: Excel cells (the value showed in UI Automation but never reached the sheet), VS Code's editor and date fields. It now reads the value back. Excel cells and code editors get the text as keys instead, which works; other fields fail with `the app did not take the text: the field still shows "..."`.
+- `type` on a file's name field in Explorer renamed every selected file. It now selects only that file's row first and says so.
+- `select` reported success when the app kept its value (Qt drop-downs, a web page's `<select>`). It now checks. A web `<select>` on the hidden desktop is set by typing the option's name into it; on your desktop that would bring Chrome forward, so it fails there and says so. On Qt it suggests `wheel`.
+- The first read of a browser or Electron window found only its frame (VS Code: 5 elements, then 165): it now waits briefly for the page.
+- `launch` of a folder (Explorer) or of a browser that hands the request to its running instance let the new window take the foreground for 0.3 to 1 s. The watch now covers new windows of that program too: 0 ms on the same machine.
+- `launch` picks the largest new window, not a browser's translate bubble.
+- `isolated close` stopped with `taskkill: process ... not found` when an app had already ended with another.
+- Posted input to an app running as administrator was dropped by Windows while the action reported ok; it now fails and says why.
+- Explorer's dates and other text no longer carry invisible direction marks, and unnamed text elements are left out of reads.
+- `tree title=0x...` on a menu or popup named by an `opened:` line failed with `no visible window matches` when it had no title or was under 50 px tall.
+- An action that closes its own window (a menu item) said `no visible change`; it now says `the window closed after the action`, and an action that opened a window no longer says `no visible change`.
+
+### Changed
+
+- `allow_foreground` (and `focus`) asks the user first where the client can ask, instead of relying on the agent's word.
+- Reading the clipboard refuses content a password manager marked as private.
+- Two agents acting on the same window take turns (one action at a time per window).
+- Each action takes about 0.2 to 0.6 s longer and its result is longer (a web form: 1,402 tokens instead of 1,021 for 9 calls), since it reads the window again to say what changed.
+
 ## 0.6.0 (2026-11-24)
 
 What Google's Gemini computer use for Mac does (click anything on screen, ask before acting, show what it does with a Stop button, keep backups, work in a screen of its own), for Windows and any MCP agent. On a real Windows 11 desktop at 125% scaling, with a test app: the strip and Stop/Resume (Stop pressed through posted messages), a point click and drag on a custom-drawn window, approval questions and undo through an MCP client that answers elicitation, and `launch --isolated` with a test app and Windows 11 Notepad, all without a foreground change by Sidehand.

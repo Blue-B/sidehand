@@ -150,6 +150,9 @@ $rows = foreach ($r in $results) {
   $via = if ($r.output -match 'via window message') { 'window message' } elseif ($r.output -match 'via posted input') { 'posted input' } elseif ($r.output -match 'via UI Automation') { 'UI Automation' } elseif ($r.tool -eq 'agent-desktop') { 'UI Automation' } elseif ($r.label -like '*type_text*') { 'window message' } elseif ($r.tool -eq 'cua-driver') { 'UI Automation' } else { '-' }
   if ($r.label -like 'undo *' -and $r.output -notmatch '(?m)^ok undo ') { $failures.Add("$($r.app) $($r.label): $(($r.output -split "`n") -join ' | ')") }
   if ($r.label -like '*refused*' -and ($activated -or $took -or $r.output -notmatch 'allow-foreground|no selectable item|needs real input|SIDEHAND_ALLOW|pressed Stop')) { $failures.Add("$($r.app) $($r.label): not refused") }
+  # On the isolated desktop a WPF window is told it is active for keys: nobody works there (the real-desktop
+  # foreground check below still holds).
+  if ($r.label -like '*keys on the isolated desktop') { $activated = $false }
   if ($r.tool -eq 'sidehand' -and $r.label -notlike 'focus*' -and $r.label -notlike '*refused*' -and ($activated -or -not $took)) { $failures.Add("$($r.app) $($r.label): activated=$activated took_effect=$took") }
   if ($r.label -eq 'focus without consent' -and ($activated -or $r.output -notmatch 'allow-foreground')) { $failures.Add('focus without consent was not refused') }
   if ($r.label -like 'focus with consent*' -and -not $activated) { $failures.Add('positive control: focus did not register an activation, so the measurement is blind') }

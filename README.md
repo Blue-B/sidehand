@@ -17,16 +17,15 @@
 
 https://github.com/user-attachments/assets/478a9769-6333-49dd-843c-7be7e5b0d2a5
 
-![Three AI agents fill in three apps hidden behind your note at the same time, while you keep typing in it](assets/demo.gif)
+![With another AI tool your typing lands in Excel and its number lands in your document; with Sidehand each goes to its own window](assets/demo.gif)
 
 Sidehand lets Claude, Codex, Cursor or any MCP client read and operate Windows apps behind the window you are using. It types, clicks, picks from lists and reads the screen as text without moving your mouse or taking your keyboard.
 
 ## Why Sidehand
 
-- In the benchmark task your note kept the keyboard the whole time: 0 s lost, no window came forward, the cursor never moved.
-- It works in windows covered by yours, so you can keep using the one in front.
-- One short line per control: the task took 277 tokens, against 2,488 to 13,425 for the other tools. Reading a window takes about 4 to 5 times fewer tokens than agent-desktop on typical apps, and about 20 times fewer on an Edge page.
-- It finished the task in 2.0 s. Windows-MCP and Terminator, the other tools that finished it, took 65.5 s and 68.0 s.
+- **Your keyboard and mouse stay yours while the AI works.** Other AI tools pull the window they work in to the front, so what you are typing lands in the wrong window. In the same task, Sidehand never brought a window forward or moved the cursor; the other tools brought windows forward up to 8 times and took the keyboard for over 2 minutes ([how we measured](docs/benchmark.md)).
+- **It works in the windows behind yours**, so you keep using the one in front.
+- **Fast and light on tokens.** It finished the task in 2.5 s with 303 tokens. Windows-MCP and Terminator, the other tools that finished it, took 20.2 s and 132.7 s and 17,420 and 2,488 tokens. It reads windows as short lines of text, not screenshots: one window takes 3.5 to 14 times fewer tokens than with agent-desktop.
 
 ## Quick start
 
@@ -65,7 +64,7 @@ Run `sidehand doctor` (or `npx -y sidehand doctor`) to check your setup.
 
 | | Sidehand | [Claude computer use](https://code.claude.com/docs/en/desktop#let-claude-use-your-computer) | [ChatGPT computer use](https://developers.openai.com/codex/app/computer-use) | [agent-desktop](https://github.com/vercel-labs/agent-desktop) |
 |---|:-:|:-:|:-:|:-:|
-| You keep typing while it works | ✅ | ❌ hides your other windows on Windows | ❌ moves the pointer and takes the foreground on Windows | ❌ 4 windows came forward |
+| You keep typing while it works | ✅ | ❌ hides your other windows on Windows | ❌ moves the pointer and takes the foreground on Windows | ❌ 3 windows came forward |
 | Works on covered windows | ✅ | ❌ on Windows | ❌ on Windows | ✅ |
 | Reads apps as text | ✅ | screenshots | screenshots | ✅ |
 
@@ -86,7 +85,7 @@ $ sidehand act e12 click
 | Command | What it does |
 |---|---|
 | `tree <title>` | the window's controls as text, each with a ref (`e4`) |
-| `act <ref> <action> [value]` | `type`, `click`, `select`, `check`, `press`, `wheel`, `drag` and more |
+| `act <ref> <action> [value]` | `type`, `insert`, `click`, `select`, `check`, `press`, `wheel`, `drag` and more |
 | `ocr <title>` | text of custom-drawn windows (games, Qt, canvas) via Windows OCR, with refs (`t1`) that `act` can click |
 | `act @x,y <action>` | click, drag or scroll any pixel of the last `capture window` image: icons, canvases, 3D views |
 | `wait <title> <text>` | wait until a control with that text appears (or `--gone`) |
@@ -117,12 +116,14 @@ $ sidehand mask shot.png "170,185,180,26;170,331,256,22" --style pixelate
 
 ## What works in the background
 
-| | Win32, WinForms | WPF | Chrome, Edge | VS Code |
-|---|:-:|:-:|:-:|:-:|
-| Type, click, check, select, expand | ✅ | ✅ | ✅ except `<select>` | ✅ click |
-| Wheel, double-click | ✅ | ✅ through UI Automation | ✅ | - |
-| Right-click, hover, drag | ✅ | ❌ | ✅ | - |
-| Keys and shortcuts | ✅ | Enter on a button or link; others with consent | keys in text fields, Enter on a button or link; others with consent | with consent |
+| | Win32, WinForms | WPF | Chrome, Edge | VS Code | Excel, Word |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Type, click, check, select, expand | ✅ | ✅ | ✅ except `<select>` | ✅ type, click | ✅ type into cells and the page |
+| Wheel, double-click | ✅ | ✅ | ✅ | - | - |
+| Right-click, hover, drag | ✅ | ✅ | ✅ | - | - |
+| Keys and shortcuts | ✅ | Enter on a button or link; others with consent | keys in text fields, Enter on a button or link; others with consent | ✅ in the editor | ✅ on a Word page |
+
+File Explorer renames a file when the agent types into its name box; the file list ignores keys sent to it, such as F2 and Delete.
 
 "With consent" means `--allow-foreground`, your permission to take the foreground.
 Games that read raw mouse input ignore posted clicks, but `capture` and `ocr` still work.

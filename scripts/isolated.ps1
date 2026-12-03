@@ -104,7 +104,8 @@ $env:SIDEHAND_HOME_DESKTOP = [SidehandNative]::DesktopName()
 function Close-Desktop {
   $mine = [SidehandIsolated]::Pids([IntPtr]::Zero)
   $pids = @([SidehandIsolated]::Pids($desk) | Where-Object { $mine -notcontains $_ -and $_ -ne $PID })
-  foreach ($p in $pids) { & taskkill.exe /F /T /PID $p 2>&1 | Out-Null }
+  # A process ended with the tree of an earlier one makes taskkill fail, which must not stop the others.
+  foreach ($p in $pids) { try { & taskkill.exe /F /T /PID $p 2>&1 | Out-Null } catch { } }
   $pids.Count
 }
 switch ($Op) {

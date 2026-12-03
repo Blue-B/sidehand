@@ -35,6 +35,8 @@ public static class Rec {
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool TerminateJobObject(IntPtr j, uint c);
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool TerminateProcess(IntPtr p, uint c);
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool IsProcessInJob(IntPtr p, IntPtr j, out bool r);
+  [StructLayout(LayoutKind.Sequential)] struct ACCT { public long User, Kernel, PeriodUser, PeriodKernel; public uint Faults, Total, Active, Terminated; }
+  [DllImport("kernel32.dll")] static extern bool QueryInformationJobObject(IntPtr j, int cls, out ACCT info, int len, IntPtr ret);
   [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint a, bool i, uint pid);
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
   [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
@@ -86,6 +88,12 @@ public static class Rec {
     if (!AssignProcessToJobObject(job, pi.hProcess)) { TerminateProcess(pi.hProcess, 1); throw new Win32Exception(); }
     ResumeThread(pi.hThread); CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     return pi.pid;
+  }
+
+  // CPU time of every process the job ever held, ended ones included (short-lived CLI calls too).
+  public static double JobCpuMs() {
+    ACCT a; QueryInformationJobObject(job, 1 /* BasicAccountingInformation */, out a, Marshal.SizeOf(typeof(ACCT)), IntPtr.Zero);
+    return (a.User + a.Kernel) / 10000.0;
   }
 
   public static bool InJob(uint pid) {

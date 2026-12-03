@@ -2,104 +2,104 @@
  "apps": {
   "winforms": {
    "sidehand": {
-    "tokens": 250,
-    "refs": 27,
-    "ms": 559
+    "tokens": 278,
+    "refs": 30,
+    "ms": 749
    },
    "agent-desktop": {
-    "tokens": 1289,
-    "refs": 21,
-    "ms": 726
+    "tokens": 1508,
+    "refs": 24,
+    "ms": 198
    }
   },
   "wpf": {
    "sidehand": {
-    "tokens": 221,
-    "refs": 26,
-    "ms": 544
+    "tokens": 431,
+    "refs": 49,
+    "ms": 826
    },
    "agent-desktop": {
-    "tokens": 968,
-    "refs": 17,
-    "ms": 867
+    "tokens": 1712,
+    "refs": 33,
+    "ms": 623
    }
   },
   "orders": {
    "sidehand": {
     "tokens": 161,
     "refs": 18,
-    "ms": 539
+    "ms": 700
    },
    "agent-desktop": {
-    "tokens": 740,
+    "tokens": 715,
     "refs": 11,
-    "ms": 739
+    "ms": 234
    }
   },
   "charmap": {
    "sidehand": {
-    "tokens": 268,
-    "refs": 24,
-    "ms": 505
+    "tokens": 263,
+    "refs": 23,
+    "ms": 777
    },
    "agent-desktop": {
-    "tokens": 1069,
+    "tokens": 1105,
     "refs": 17,
-    "ms": 814
+    "ms": 475
    }
   },
   "msinfo32": {
    "sidehand": {
     "tokens": 1215,
     "refs": 105,
-    "ms": 618
+    "ms": 1266
    },
    "agent-desktop": {
-    "tokens": 4632,
-    "refs": 70,
-    "ms": 1849
+    "tokens": 1712,
+    "refs": 25,
+    "ms": 3079
    }
   },
   "edge": {
    "sidehand": {
-    "tokens": 436,
-    "refs": 37,
-    "ms": 626
+    "tokens": 580,
+    "refs": 45,
+    "ms": 1042
    },
    "agent-desktop": {
-    "tokens": 8662,
-    "refs": 117,
-    "ms": 1114
+    "tokens": 8052,
+    "refs": 112,
+    "ms": 763
    }
   },
   "vscode": {
    "sidehand": {
-    "tokens": 1925,
-    "refs": 169,
-    "ms": 844
+    "tokens": 2003,
+    "refs": 168,
+    "ms": 1090
    },
    "agent-desktop": {
-    "tokens": 7538,
-    "refs": 107,
-    "ms": 1519
+    "tokens": 6916,
+    "refs": 98,
+    "ms": 805
    }
   }
  },
  "task": {
   "sidehand": {
-   "ms": 4922,
+   "ms": 7864,
    "calls": 7,
-   "status": "e13 Text \"Order submitted: Blue-B Studio, 3 units to Jeju, express\"",
+   "status": "e1017 Text \"Order submitted: Blue-B Studio, 3 units to Jeju, express\"",
    "activations": 0,
-   "tokens": 283,
+   "tokens": 334,
    "completed": true
   },
   "agent-desktop": {
-   "ms": 13399,
+   "ms": 10667,
    "calls": 7,
-   "status": "e13 Text \"Order submitted: Blue-B Studio, 3 units to , express\"",
-   "activations": 13,
-   "tokens": 2395,
+   "status": "e1035 Text \"Order submitted: Blue-B Studio, 3 units to , express\"",
+   "activations": 9,
+   "tokens": 2407,
    "completed": false
   }
  }

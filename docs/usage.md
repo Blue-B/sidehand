@@ -6,8 +6,8 @@
 
 | Command | What it does |
 |---|---|
-| `tree <title>` | the window's controls as text, each with a ref (`e1`, `e2`, ...); `--filter`, `--max-nodes`, `--rects` |
-| `act <ref> <action> [value]` | `type <text>`, `click`, `check`, `uncheck`, `select [item]`, `expand`, `collapse`, `scroll`, `right-click`, `double-click`, `hover`, `wheel [up\|down N]`, `drag <ref\|dx,dy>`, `press <keys>`; `focus` takes your foreground window, so it needs `--allow-foreground` (your consent) |
+| `tree <title>` | the window's controls as text, each with a ref (`e1`, `e2`, ...); `--filter` (matching lines show their whole text), `--max-nodes`, `--rects`. A ref keeps meaning its control for the session, across reads of any window; one whose control is gone fails with `stale` |
+| `act <ref> <action> [value]` | `type <text>`, `insert <text>` (typed at the caret as keys), `click`, `check`, `uncheck`, `select [item]`, `expand`, `collapse`, `scroll`, `right-click`, `double-click`, `hover`, `wheel [up\|down N]`, `drag <ref\|dx,dy>`, `press <keys>`; `focus` takes your foreground window, so it needs `--allow-foreground` (your consent). The result adds what changed in the window (see [After an action](#after-an-action)) |
 | `ocr <title>` | the text of a custom-drawn window (games, Qt, canvas apps) read by Windows OCR, each line with a ref (`t1`, `t2`, ...) |
 | `act <t-ref> <action>` | on an OCR ref: `click`, `double-click`, `right-click`, `hover`, `wheel`, `drag` (to a t-ref or `dx,dy`), at the center of the text; OCR refs expire 60 s after the `ocr` that made them |
 | `act <@x,y> <action>` | on a point of the last `capture window` image (`@x,y` is pixel x,y of the image as the agent was shown it, which the capture result names): the same actions as an OCR ref, with `drag` also to another `@x,y`; for icons and spots that have no control and no text; point refs expire 60 s after the capture and at the next capture |
@@ -28,6 +28,21 @@
 
 MCP exposes the same operations as tools: `list_windows`, `list_monitors`, `ui_tree`, `ui_ocr`, `ui_wait`, `ui_act`, `ui_undo`, `window`, `launch`, `clipboard`, `capture`, `crop`, `mask`. pi has the same tools with a `sidehand_` prefix, plus `sidehand_resize` and `sidehand_info`.
 
+## After an action
+
+An `ok` says the input was delivered. To show whether the app did something, `act` then reads the window again and adds what differs from the last read:
+
+```
+ok invoke via UI Automation: e45 Button "Open dialog"
+changed in the window:
++ e209 Button "OK"
+~ e1 Window "Orders - dialog open"
+- e18 Edit "Full name"
+opened: window "Save As" (0x3A1F2); read it with tree title=0x3A1F2
+```
+
+When most of the window changed (another page, a dialog over everything) it prints the whole window instead. On an OCR or point ref it compares the window's picture. When nothing changed 0.5 s later it says `no visible change`: the app may have ignored the input, so look before repeating it. `type` reads the field back and fails when the field kept its old value (`the app did not take the text`); Excel cells and code editors, which ignore a set value, get the text as keys instead.
+
 ## Seeing and stopping what it does
 
 While Sidehand acts (`act`, `window`, `launch`, a clipboard write) and for 3 s after, a small strip in the bottom-right corner of your screen says what it does: `Sidehand: click in Notepad`. It never takes your foreground or keyboard, also when you click it, and has no taskbar button. All agents and sessions share one strip; it closes itself 30 s after the last action.
@@ -41,17 +56,17 @@ While Sidehand acts (`act`, `window`, `launch`, a clipboard write) and for 3 s a
 | | Win32, WinForms | WPF | Chrome, Edge | VS Code |
 |---|:-:|:-:|:-:|:-:|
 | Type, click, check, select, expand | ✅ | ✅ | ✅ except `<select>` | ✅ click |
-| Wheel, double-click | ✅ | ✅ through UI Automation | ✅ | - |
-| Right-click, hover, drag | ✅ | ❌ | ✅ | - |
+| Wheel, double-click | ✅ | ✅ | ✅ | - |
+| Right-click, hover, drag | ✅ | ✅ | ✅ | - |
 | Keys and shortcuts | ✅ | Enter on a button or link; others with consent | keys in text fields, Enter on a button or link; others with consent | with consent |
 
-WPF ignores mouse messages that do not come from the real mouse, so on WPF a wheel scrolls the nearest scrollable list or view through UI Automation, and a double-click runs the element's default action (Invoke: a grid row starts editing, a button clicks); an app's own double-click handler does not run. Right-click, hover and drag on WPF are refused: UI Automation's context-menu call brings the window forward. WPF and browser pages take keys only while focused, so keys need `--allow-foreground`, except Enter on a button or link, which presses it, and keys in a visible text field of a browser or Electron window, which go in after a posted click on the field. With `--allow-foreground` the window has the foreground only for the keys; your window is put back afterwards. WPF does not tell UI Automation which button is the default, so Enter in a text box needs consent too.
+WPF drops a mouse message unless the real cursor is over its window or the window holds the mouse capture. So on WPF a wheel scrolls the nearest scrollable list or view through UI Automation, a double-click runs the element's default action (Invoke: a grid row starts editing, a button clicks), and right-click, hover, drag and a double-click on an element with no default action go in while sidehand lends the window the mouse capture for a moment (`under a borrowed mouse capture`). The real cursor and the foreground stay as they are. A right-click menu opens as a window of its own (the result's `opened:` line names it): read it with `tree`, `click` an item, or `press Escape` on it to close it. On your desktop the menu shows on top of your windows until then. WPF and browser pages take keys only while focused, so keys need `--allow-foreground`, except Enter on a button or link, which presses it, and keys in a visible text field of a browser or Electron window, which go in after a posted click on the field. With `--allow-foreground` the window has the foreground only for the keys; your window is put back afterwards. WPF does not tell UI Automation which button is the default, so Enter in a text box needs consent too. On the isolated desktop (`launch --isolated`) WPF takes keys without consent: nobody works there, so sidehand tells the window it is active while the keys go in.
 
 Games and other apps that draw their own UI (Qt, canvas) expose no controls: `ocr` reads their text with the built-in Windows OCR, and `act` clicks, double-clicks, right-clicks, hovers, wheels or drags on it with posted mouse messages. For what has no text (an icon in a 3D viewport, a toolbar of pictures), `capture window` and act on a pixel of that image with `@x,y`, the same way. The MCP server and the pi extension show the model a downscaled image (1568 px on the long edge); `@x,y` is a pixel of that downscaled image, and sidehand also converts for display scaling and for apps that are not DPI-aware.
 
 ### Limitations
 
-- WPF: right-click, hover and drag are refused, and an app's own double-click handler does not run.
+- WPF: if you are holding a mouse button down (dragging), a right-click, hover or drag waits up to 2 s for you to let go, then is refused.
 - WPF: Enter in a text box, like other keys, needs your consent (`--allow-foreground`).
 - Chrome and Edge: an HTML `<select>` drop-down cannot be operated in the background.
 - Games that read raw mouse input ignore posted clicks. `capture` and `ocr` still work.
@@ -94,7 +109,7 @@ Limits:
 - A single-instance app that is already running on your desktop (Edge with your profile, Office, many UWP apps) hands the request to that instance, so its window opens on your screen, not the hidden desktop. `launch --isolated` then fails with `not isolated` and names the running process. Start such apps with their own profile (`msedge --user-data-dir=...`) or close them first.
 - The other way round: while such an app runs on the hidden desktop, windows you open of it yourself may open there, unseen (Windows 11 Notepad does this). So browsers are refused there without a profile of their own (`--user-data-dir`, Firefox `-profile`), and Office is refused. `isolated close`, or the end of the MCP or pi session, ends them.
 - URLs and documents open in whatever app is registered for them, with the same limit.
-- WPF windows capture blank there (their content is drawn only on a shown desktop), so `capture` and `ocr` show only the title bar; `tree` and `act` work. Win32, WinForms and Edge capture fine.
+- WPF windows capture blank there (their content is drawn only on a shown desktop), so `capture` and `ocr` show only the title bar; `tree` and `act` work. For the same reason a WPF hover or right-click there may report `no visible change` although it worked: read the window, or the menu named on the `opened:` line. Win32, WinForms and Edge capture fine.
 - It is not a fix for apps that take your focus on your own desktop, and not a sandbox: the apps run as you, with your files and network.
 - MCP and pi: a call that waits on an isolated window cannot be cut short by cancelling it; it ends at its timeout.
 
