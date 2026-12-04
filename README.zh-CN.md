@@ -15,8 +15,6 @@
 
 <p align="center"><a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <b>简体中文</b></p>
 
-https://github.com/user-attachments/assets/478a9769-6333-49dd-843c-7be7e5b0d2a5
-
 ![使用其他 AI 工具时，你打的字跑进 Excel，它输入的数字跑进你的文档；使用 Sidehand 时，各自进入自己的窗口](assets/demo.gif)
 
 Sidehand 让 Claude、Codex、Cursor 或任何 MCP 客户端读取并操作你当前窗口后面的 Windows 应用。它可以输入文字、点击、从列表中选择，并把界面读成文本，全程不移动你的鼠标，也不抢你的键盘。

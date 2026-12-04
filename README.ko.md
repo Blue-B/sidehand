@@ -15,8 +15,6 @@
 
 <p align="center"><a href="README.md">English</a> | <b>한국어</b> | <a href="README.zh-CN.md">简体中文</a></p>
 
-https://github.com/user-attachments/assets/57c3d01f-3ecc-4868-82ed-3e758b36f430
-
 ![다른 AI 도구에서는 내가 치던 글자가 엑셀에, AI가 친 숫자가 내 문서에 들어가고, Sidehand에서는 각자 자기 창에 들어가는 모습](assets/demo.ko.gif)
 
 Sidehand는 Claude, Codex, Cursor 같은 MCP 클라이언트가 지금 쓰고 있는 창 뒤의 Windows 앱을 읽고 조작하게 해 줍니다. 입력, 클릭, 목록 선택, 화면 읽기를 하면서도 내 마우스를 움직이거나 키보드를 가져가지 않습니다.

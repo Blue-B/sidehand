@@ -15,8 +15,6 @@
 
 <p align="center"><b>English</b> | <a href="README.ko.md">한국어</a> | <a href="README.zh-CN.md">简体中文</a></p>
 
-https://github.com/user-attachments/assets/478a9769-6333-49dd-843c-7be7e5b0d2a5
-
 ![With another AI tool your typing lands in Excel and its number lands in your document; with Sidehand each goes to its own window](assets/demo.gif)
 
 Sidehand lets Claude, Codex, Cursor or any MCP client read and operate Windows apps behind the window you are using. It types, clicks, picks from lists and reads the screen as text without moving your mouse or taking your keyboard.
