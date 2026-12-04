@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0 (unreleased)
+## 0.7.0 (2026-12-04)
 
 Tested on the real desktop (Windows 11, 2560x1440 at 125%) behind the user's own windows with Excel, Word, File Explorer, Settings, Chrome and VS Code, and on the hidden desktop with Chrome, VS Code, VLC (Qt) and a console.
 
