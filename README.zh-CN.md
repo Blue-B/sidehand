@@ -108,7 +108,9 @@ MCP 和 pi 以工具形式提供同样的功能（`ui_tree`、`ui_ocr`、`ui_act
 
 在把截图贴到博客、issue 或聊天之前，先遮住邮箱、API 密钥和人脸。也可以让智能体代劳，直接说“把这张截图里的邮箱遮住”。
 
-![一个虚构账户页面的原图，以及用黑块、像素化、模糊遮盖后的效果](assets/mask-example.png)
+![在示例账户截图中用黑块遮住邮箱、电话号码、账户 ID 和 API 密钥](assets/mask-demo.gif)
+
+[对比黑块、像素化和模糊效果](assets/mask-example.png)
 
 ```console
 $ sidehand mask shot.png "170,185,180,26;170,331,256,22" --style pixelate

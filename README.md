@@ -108,7 +108,9 @@ Details and settings: [docs/setup.md](docs/setup.md#approvals).
 
 Blur emails, API keys and faces before you paste a screenshot into a blog post, issue or chat. Your agent can do it for you: ask "hide the email in this screenshot".
 
-![A fake account page, original and masked with black, pixelate and blur](assets/mask-example.png)
+![A demo account screenshot with the email, phone number, account ID and API key blacked out](assets/mask-demo.gif)
+
+[Compare black, pixelate and blur](assets/mask-example.png)
 
 ```console
 $ sidehand mask shot.png "170,185,180,26;170,331,256,22" --style pixelate
