@@ -13,6 +13,8 @@
   <img src="https://img.shields.io/badge/MCP-server-2563eb" alt="MCP 服务器">
 </p>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-blue-b-sidehand-d1df00ee/badge.svg)](https://www.tensorblock.co/mcp/servers/github-blue-b-sidehand-d1df00ee)
+
 <p align="center"><a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <b>简体中文</b></p>
 
 ![使用其他 AI 工具时，你打的字跑进 Excel，它输入的数字跑进你的文档；使用 Sidehand 时，各自进入自己的窗口](assets/demo.gif)
