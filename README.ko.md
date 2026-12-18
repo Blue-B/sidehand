@@ -13,6 +13,8 @@
   <img src="https://img.shields.io/badge/MCP-server-2563eb" alt="MCP 서버">
 </p>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-blue-b-sidehand-d1df00ee/badge.svg)](https://www.tensorblock.co/mcp/servers/github-blue-b-sidehand-d1df00ee)
+
 <p align="center"><a href="README.md">English</a> | <b>한국어</b> | <a href="README.zh-CN.md">简体中文</a></p>
 
 ![다른 AI 도구에서는 내가 치던 글자가 엑셀에, AI가 친 숫자가 내 문서에 들어가고, Sidehand에서는 각자 자기 창에 들어가는 모습](assets/demo.ko.gif)
