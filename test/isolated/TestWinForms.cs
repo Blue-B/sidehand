@@ -11,6 +11,7 @@ class TestWinForms : Form {
   // hand the foreground straight back to that window so the run cannot strand the user.
   static IntPtr handback;
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
   // A native message box with no owner, as plain Win32 apps show: it does not disable the form.
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int MessageBoxW(IntPtr h, string text, string caption, uint type);
   internal static void Log(string s) {
@@ -78,6 +79,14 @@ class TestWinForms : Form {
     Resize += (s, e) => Log("state " + WindowState);
     Move += (s, e) => Log("moved");
 
+    // Unlike the panel, a button tries to focus itself on left button down.
+    int? startX = null; bool moved = false;
+    apply.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) startX = e.X; moved = false; };
+    apply.MouseMove += (s, e) => { if (e.X > startX) moved = true; };
+    apply.MouseUp += (s, e) => {
+      if (moved && e.Button == MouseButtons.Left && e.X - startX > 30 && IsWindowEnabled(apply.Handle)) Log("button.drag");
+      startX = null;
+    };
     apply.Click += (s, e) => { status.Text = "applied:" + name.Text; Log("apply.click"); };
     far.Click += (s, e) => Log("far.click");
     ask.Click += (s, e) => { Log("ask.click"); MessageBox.Show(this, "Save changes?", "Sidehand Test Dialog", MessageBoxButtons.YesNo); };
