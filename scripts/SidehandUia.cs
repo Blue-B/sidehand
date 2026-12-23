@@ -699,6 +699,33 @@ public static class SidehandUia {
     return new IntPtr((p.Y << 16) | (p.X & 0xFFFF));
   }
 
+  // WinForms buttons call Focus on WM_LBUTTONDOWN even with WS_EX_NOACTIVATE on the form.
+  // Keep just the button from taking focus while it handles that message. Send both messages
+  // synchronously so the move arrives first and the guard is not removed before button down.
+  static void BeginDrag(IntPtr h, IntPtr at) {
+    var cls = new StringBuilder(64);
+    GetClassName(h, cls, cls.Capacity);
+    if (!cls.ToString().StartsWith("WindowsForms10.BUTTON.", StringComparison.OrdinalIgnoreCase)) {
+      PostMessage(h, 0x0200, IntPtr.Zero, at);
+      PostMessage(h, 0x0201, new IntPtr(1), at);
+      return;
+    }
+    const int GWL_STYLE = -16, WS_DISABLED = 0x08000000;
+    Send(h, 0x0200 /* WM_MOUSEMOVE */, IntPtr.Zero, at);
+    long before = GetWindowLongPtr(h, GWL_STYLE).ToInt64();
+    if ((before & WS_DISABLED) != 0) throw new InvalidOperationException("cannot drag a disabled button");
+    if (SetWindowLongPtr(h, GWL_STYLE, new IntPtr(before | WS_DISABLED)) == IntPtr.Zero)
+      throw new InvalidOperationException("could not guard the button against taking focus");
+    try {
+      Send(h, 0x0201 /* WM_LBUTTONDOWN */, new IntPtr(1), at);
+    } finally {
+      // Preserve other style changes made by the button during mouse down.
+      long current = GetWindowLongPtr(h, GWL_STYLE).ToInt64();
+      if ((current & WS_DISABLED) != 0 && SetWindowLongPtr(h, GWL_STYLE, new IntPtr(current & ~WS_DISABLED)) == IntPtr.Zero)
+        throw new InvalidOperationException("could not restore the button after mouse down");
+    }
+  }
+
   static string ViaPointer(POINT at, IntPtr root, string action, string value, string cachePath, string pointsPath) {
     var h = HwndAt(root, at);
     switch (action) {
@@ -734,8 +761,7 @@ public static class SidehandUia {
       case "drag": {
         // Every message goes to the window under the start point, as with real input once the app captured the mouse.
         var to = DropPoint(at, value, cachePath, pointsPath);
-        PostMessage(h, 0x0200, IntPtr.Zero, XY(h, at, true));
-        PostMessage(h, 0x0201, new IntPtr(1), XY(h, at, true));
+        BeginDrag(h, XY(h, at, true));
         for (int i = 1; i <= 10; i++) {
           var p = new POINT { X = at.X + (to.X - at.X) * i / 10, Y = at.Y + (to.Y - at.Y) * i / 10 };
           PostMessage(h, 0x0200, new IntPtr(1 /* MK_LBUTTON */), XY(h, p, true));

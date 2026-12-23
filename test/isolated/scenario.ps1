@@ -125,6 +125,7 @@ $cases = @(
   @('sidehand', 'WinForms', 'mouse wheel', 'Pane "Pad"', 'wheel', 'down', 'wheel -120'),
   @('sidehand', 'WinForms', 'hover', 'Pane "Pad"', 'hover', '', 'hover None'),
   @('sidehand', 'WinForms', 'drag', 'Pane "Pad"', 'drag', '0,60', 'drag'),
+  @('sidehand', 'WinForms', 'drag from a focusable button', 'Button "Apply"', 'drag', '55,0', 'button.drag'),
   # Custom-drawn text has no controls: read it with OCR, act on the t-ref at the text's center.
   @('sidehand', 'Drawn', 'OCR click', '"Save report"', 'click', '', 'drawn.click Save report'),
   @('sidehand', 'Drawn', 'OCR double-click', '"Export"', 'double-click', '', 'drawn.dblclick Export'),
